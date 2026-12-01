@@ -27,7 +27,7 @@ jobs:
           node-version: 20
 
       - name: Instalar dependencias
-        run: npm install
+        run: npm install --legacy-per-deps
 
       - name: Compilar proyecto estático
         run: npm run build
