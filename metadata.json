@@ -1,0 +1,6 @@
+{
+  "name": "Central de Pedidos",
+  "description": "Aplicación web colaborativa con Firebase para gestionar solicitudes de pedidos, control de fechas y confirmación por administradores.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,226 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isPrimaryAdmin() {
+      return isSignedIn()
+        && request.auth.token.email == 'rafamalmo74@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function userDoc(uid) {
+      return get(/databases/$(database)/documents/users/$(uid));
+    }
+
+    function userExists(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid));
+    }
+
+    function isAdmin() {
+      return isPrimaryAdmin() || (
+        isSignedIn()
+        && userExists(request.auth.uid)
+        && userDoc(request.auth.uid).data.role == 'admin'
+        && userDoc(request.auth.uid).data.active == true
+      );
+    }
+
+    function isMember() {
+      return isPrimaryAdmin() || (
+        isSignedIn()
+        && userExists(request.auth.uid)
+        && userDoc(request.auth.uid).data.active == true
+      );
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserAccount(data) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'username',
+          'loginEmail',
+          'role',
+          'isPrimary',
+          'active',
+          'createdByUid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'username',
+          'loginEmail',
+          'role',
+          'isPrimary',
+          'active',
+          'createdByUid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.username is string && data.username.size() >= 2 && data.username.size() <= 60 && data.username.matches('^[a-zA-Z0-9._\\-]+$')
+        && data.loginEmail is string && data.loginEmail.size() >= 5 && data.loginEmail.size() <= 150 && data.loginEmail.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && data.role in ['admin', 'user']
+        && data.isPrimary is bool
+        && data.active is bool
+        && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrderItem(data) {
+      return data.keys().hasAll([
+          'productName',
+          'quantity',
+          'category',
+          'priority',
+          'notes',
+          'status',
+          'requestedByUid',
+          'requestedByName',
+          'requestedAt',
+          'orderedAt',
+          'orderedByUid',
+          'orderedByName',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'productName',
+          'quantity',
+          'category',
+          'priority',
+          'notes',
+          'status',
+          'requestedByUid',
+          'requestedByName',
+          'requestedAt',
+          'orderedAt',
+          'orderedByUid',
+          'orderedByName',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 160
+        && data.quantity is string && data.quantity.size() >= 1 && data.quantity.size() <= 40
+        && data.category in ['General', 'Oficina', 'Almacén', 'Informática', 'Limpieza', 'Ferretería', 'Otros']
+        && data.priority in ['normal', 'urgente']
+        && data.notes is string && data.notes.size() <= 500
+        && data.status in ['pendiente', 'pedido', 'recibido']
+        && isValidId(data.requestedByUid)
+        && data.requestedByName is string && data.requestedByName.size() >= 1 && data.requestedByName.size() <= 80
+        && data.requestedAt is timestamp
+        && (data.orderedAt == null || data.orderedAt is timestamp)
+        && (data.orderedByUid == null || isValidId(data.orderedByUid))
+        && (data.orderedByName == null || (data.orderedByName is string && data.orderedByName.size() >= 1 && data.orderedByName.size() <= 80))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection: users ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId)
+        && isAdmin()
+        && isValidUserAccount(incoming())
+        && incoming().uid == userId
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().isPrimary == false || (isPrimaryAdmin() && userId == request.auth.uid));
+
+      allow update: if isValidId(userId)
+        && isAdmin()
+        && isValidUserAccount(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().isPrimary == existing().isPrimary
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'active', 'updatedAt'])
+        && (existing().isPrimary == false || (incoming().role == 'admin' && incoming().active == true));
+
+      allow delete: if isValidId(userId)
+        && isAdmin()
+        && existing().isPrimary == false
+        && userId != request.auth.uid;
+    }
+
+    // --- Collection: orders ---
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isMember();
+      allow list: if isMember() && existing().status in ['pendiente', 'pedido', 'recibido'];
+
+      allow create: if isValidId(orderId)
+        && isMember()
+        && isValidOrderItem(incoming())
+        && incoming().requestedByUid == request.auth.uid
+        && incoming().status == 'pendiente'
+        && incoming().orderedAt == null
+        && incoming().orderedByUid == null
+        && incoming().orderedByName == null
+        && incoming().requestedAt == request.time
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(orderId)
+        && isAdmin()
+        && isValidOrderItem(incoming())
+        && incoming().requestedByUid == existing().requestedByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status',
+            'orderedAt',
+            'orderedByUid',
+            'orderedByName',
+            'updatedAt'
+          ])
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'productName',
+            'quantity',
+            'category',
+            'priority',
+            'notes',
+            'requestedAt',
+            'orderedAt',
+            'status',
+            'orderedByUid',
+            'orderedByName',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+  }
+}

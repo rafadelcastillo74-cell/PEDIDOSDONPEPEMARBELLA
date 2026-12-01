@@ -1,0 +1,193 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Cuenta de usuario autorizada en el sistema de pedidos con rol de usuario o administrador.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "UID de Firebase Authentication.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Nombre visible del usuario.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "username": {
+          "type": "string",
+          "description": "Identificador o nombre de usuario para iniciar sesión.",
+          "minLength": 2,
+          "maxLength": 60,
+          "pattern": "^[a-zA-Z0-9._\\-]+$"
+        },
+        "loginEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "Correo electrónico asociado en Firebase Auth (real o interno @pedidos.local).",
+          "minLength": 5,
+          "maxLength": 150
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "user"],
+          "description": "Nivel de permisos del usuario."
+        },
+        "isPrimary": {
+          "type": "boolean",
+          "description": "Indica si es la cuenta principal administradora."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Estado de acceso de la cuenta."
+        },
+        "createdByUid": {
+          "type": "string",
+          "description": "UID del administrador que creó la cuenta.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal de creación en servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal de última actualización en servidor."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "username",
+        "loginEmail",
+        "role",
+        "isPrimary",
+        "active",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OrderItem": {
+      "title": "OrderItem",
+      "description": "Artículo solicitado en el listado compartido de pedidos.",
+      "type": "object",
+      "properties": {
+        "productName": {
+          "type": "string",
+          "description": "Nombre o descripción del artículo solicitado.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "quantity": {
+          "type": "string",
+          "description": "Cantidad y unidad solicitada.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "category": {
+          "type": "string",
+          "enum": ["General", "Oficina", "Almacén", "Informática", "Limpieza", "Ferretería", "Otros"],
+          "description": "Categoría del pedido."
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["normal", "urgente"],
+          "description": "Nivel de urgencia."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Observaciones o referencia opcional.",
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pendiente", "pedido", "recibido"],
+          "description": "Estado actual del artículo."
+        },
+        "requestedByUid": {
+          "type": "string",
+          "description": "UID del usuario que añadió el artículo.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "requestedByName": {
+          "type": "string",
+          "description": "Nombre visible del usuario que realizó la solicitud.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "requestedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha y hora de solicitud (solo editable por administradores)."
+        },
+        "orderedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha y hora en que un administrador confirmó el pedido."
+        },
+        "orderedByUid": {
+          "type": "string",
+          "description": "UID del administrador que confirmó el pedido.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orderedByName": {
+          "type": "string",
+          "description": "Nombre del administrador que confirmó el pedido.",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal inmutable de creación."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal de última modificación."
+        }
+      },
+      "required": [
+        "productName",
+        "quantity",
+        "category",
+        "priority",
+        "notes",
+        "status",
+        "requestedByUid",
+        "requestedByName",
+        "requestedAt",
+        "orderedAt",
+        "orderedByUid",
+        "orderedByName",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserAccount"
+      },
+      "description": "Directorio de cuentas autorizadas y sus roles."
+    },
+    "/orders/{orderId}": {
+      "schema": {
+        "$ref": "#/entities/OrderItem"
+      },
+      "description": "Listado compartido de artículos solicitados y pedidos confirmados."
+    }
+  }
+}
